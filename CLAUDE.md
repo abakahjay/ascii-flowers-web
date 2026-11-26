@@ -10,12 +10,18 @@ Plain HTML/CSS/JS, no build step, no dependencies. Open `index.html` in a browse
   fallbacks rendered from it with headless Chrome (the iOS one has square corners).
 - `style.css` – dark theme, pink accent `#ffb6c1`, monospace type, reduced-motion support.
 - `app.js` – everything else:
-  - Grid `COLS=110 × ROWS=52` of `8×16`px cells drawn with `fillText` on one canvas.
-  - `makeBouquet(count, seed)` – seeded layout (mulberry32); flowers in two staggered rows.
-  - `renderBouquet(b, t)` – bezier stems, leaves, wrapping-paper cone + ribbon, and rose-curve heads
-    shaded with the ramp ` .:-=+*#%@`; heads bloom in with ease-out-back.
+  - Grid `COLS=120 × ROWS=58` of `7×14`px cells drawn with `fillText` on one canvas.
+  - `makeBouquet(count, seed)` – builds a 3D point cloud modelled on a TikTok bouquet the user
+    shared (@alishsharma, "bouquet3d.py"): `count` heads on a golden-angle dome (cosmos/daisy/
+    sunflower types + every 4th a tulip), green leaves round the rim, striped cream paper cone,
+    pink ribbon + bow, stems below.
+  - `renderBouquet(b, t)` – spins it round Y, tilts, projects with a z-buffer and shades with
+    ` .,-~=+*#%@`; heads bloom in with ease-out-back.
   - `renderMedia()` – photo / video / webcam → colour ASCII (the "Turn a photo…" panel).
-  - URL params: `?to=Name&n=7&seed=123` (Copy link builds this). The note defaults to "BabyGoldy".
+  - Music: "Ribs" by Lorde via the Spotify iFrame API (track `2MvvoeRt8NcOXWESkxWn3g`), loaded on
+    first click of `#music`. Lorde's YouTube uploads block embedding (error 150). Full song only
+    for visitors signed in to Spotify, otherwise a preview. Never host the audio file itself.
+  - URL params: `?to=Name&n=13&seed=123` (n 5–15; Copy link builds this). Note defaults to "BabyGoldy".
 
 ## Status (2026-11-26)
 - On GitHub (public): https://github.com/abakahjay/ascii-flowers-web – `main` tracks `origin/main`.

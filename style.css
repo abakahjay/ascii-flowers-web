@@ -104,3 +104,10 @@ button:hover, .file:hover { border-color: #4a4a55; }
 }
 .credit a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 .credit a:hover { color: var(--text); }
+
+.player { display: grid; gap: 6px; max-width: 480px; }
+.player[hidden] { display: none; }
+.player iframe { width: 100%; border: 0; border-radius: 12px; }
+.player-note { margin: 0; font-size: 0.8rem; color: var(--muted); }
+.player-note a { color: var(--accent); }
+#music[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }

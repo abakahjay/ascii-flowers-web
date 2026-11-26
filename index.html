@@ -31,11 +31,16 @@
       </div>
       <div class="field">
         <label for="count">Flowers</label>
-        <input id="count" name="count" type="range" min="3" max="11" value="7">
+        <input id="count" name="count" type="range" min="5" max="15" value="13">
       </div>
       <div class="buttons">
         <button type="button" id="regrow">Grow new bouquet</button>
         <button type="button" id="share">Copy link</button>
+        <button type="button" id="music" aria-pressed="false" aria-controls="player">&#9835; Play &ldquo;Ribs&rdquo; &ndash; Lorde</button>
+      </div>
+      <div id="player" class="player" hidden>
+        <div id="yt"></div>
+        <p class="player-note">Playing from Spotify. Sign in to Spotify in this browser to hear the full song; otherwise it plays a preview.</p>
       </div>
 
       <details class="more">

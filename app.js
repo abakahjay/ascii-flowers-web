@@ -1,16 +1,17 @@
 /* ASCII Flowers - an animated bouquet drawn entirely with text characters.
+ * The bouquet is a rotating 3D point cloud shaded with a character ramp.
  * Plain HTML/CSS/JS, no dependencies. Open index.html in any browser.
- * Share links: index.html?to=Ama&n=7&seed=12345
+ * Share links: index.html?to=Ama&n=13&seed=12345
  */
 (() => {
   "use strict";
 
-  const COLS = 110;
-  const ROWS = 52;
-  const CW = 8;            // character cell width in canvas pixels
-  const CH = 16;           // character cell height (cells are ~2x taller than wide)
+  const COLS = 120;
+  const ROWS = 58;
+  const CW = 7;            // character cell width in canvas pixels
+  const CH = 14;           // character cell height (cells are ~2x taller than wide)
   const ASPECT = CH / CW;
-  const RAMP = " .:-=+*#%@";
+  const RAMP = " .,-~=+*#%@";
   const VIDEO_RAMP = " .'`^\",:;Il!i><~+_-?][}{1)(|/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$";
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -43,123 +44,249 @@
     return 1 + c3 * (t - 1) ** 3 + c1 * (t - 1) ** 2;
   };
 
-  // ------------------------------------------------------------ bouquet
+  // ------------------------------------------------------------ 3D bouquet
+  // The bouquet is a cloud of surface points (position, normal, colour). Each frame it is
+  // spun around the vertical axis, projected onto the character grid with a z-buffer, and
+  // every cell is shaded with the luminance ramp (brighter = denser character).
+  const FLOWER_TYPES = [
+    { petal: [255, 150, 200], center: "gold", petals: 8, size: 0.19 },  // pink cosmos
+    { petal: [235, 45, 50], center: "dark", petals: 6, size: 0.18 },    // red
+    { petal: [175, 110, 235], center: "gold", petals: 7, size: 0.18 },  // purple
+    { petal: [255, 215, 40], center: "dark", petals: 12, size: 0.23 },  // sunflower-ish
+    { petal: [255, 140, 40], center: "dark", petals: 9, size: 0.19 },   // orange
+    { petal: [245, 245, 245], center: "gold", petals: 10, size: 0.19 }, // white daisy
+  ];
+  const TULIP_COLORS = [[235, 40, 55], [255, 140, 190], [255, 220, 60]];
+  const CENTERS = { gold: [250, 190, 40], dark: [120, 70, 30] };
+  const GREEN = [70, 205, 70];
+  const STEM = [60, 160, 70];
+  const PAPER = [[238, 232, 220], [200, 196, 190]];
+  const RIBBON = [255, 90, 140];
+
+  const v3 = {
+    add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
+    mul: (a, k) => [a[0] * k, a[1] * k, a[2] * k],
+    norm: (a) => { const m = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / m, a[1] / m, a[2] / m]; },
+    cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+  };
+  function basis(axis) {
+    const helper = Math.abs(axis[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+    const u = v3.norm(v3.cross(helper, axis));
+    return [u, v3.cross(axis, u)];
+  }
+
   function makeBouquet(count, seed) {
     const rnd = mulberry32(seed);
     const range = (a, b) => a + rnd() * (b - a);
-    const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
-    const baseX = COLS / 2;
-    const baseY = ROWS - 3;
-    const span = COLS * 0.72;
-    const baseR = Math.min(ROWS * 0.17, (span / count / ASPECT) * 1.2);
-    const palette = [0.95, 0.0, 0.08, 0.13, 0.83, 0.75, 0.58, 0.9, 0.03];
+    const pts = [];  // flat: anchor(3) offset(3) normal(3) rgb(3) head
+    const push = (anchor, off, n, rgb, head = -1) => pts.push({ a: anchor, o: off, n, c: rgb, h: head });
+    const ORIGIN = [0, 0, 0];
 
-    const flowers = [];
+    // --- flower heads on a dome (golden-angle spiral so they never bunch up)
+    const C = [0, 0.1, 0], R = 0.76, NECK = [0, -0.5, 0];
+    const golden = Math.PI * (3 - Math.sqrt(5));
+    const tulipEvery = 4;
+    const heads = [];
+    const typeOffset = Math.floor(rnd() * FLOWER_TYPES.length);
     for (let i = 0; i < count; i++) {
-      const spread = (i - (count - 1) / 2) / Math.max(1, count - 1);
-      const arc = 1 - (2 * spread) ** 2;
-      flowers.push({
-        x: baseX + spread * span + range(-1, 1),
-        y: ROWS * 0.33 - arc * ROWS * 0.16 + (i % 2) * baseR * 1.5 + range(-0.8, 0.8),
-        r: baseR * range(0.9, 1.15),
-        petals: pick([5, 5, 6, 8]),
-        hue: pick(palette) + range(-0.02, 0.02),
-        rot: range(0, Math.PI * 2),
-        phase: range(0, Math.PI * 2),
-        delay: 0.25 * i + range(0, 0.3),
-      });
+      const el = (90 - 66 * Math.sqrt(i / Math.max(1, count - 1))) * Math.PI / 180;
+      const az = i * golden + seed % 7;
+      const d = [Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)];
+      const pos = v3.add(C, v3.mul(d, R * range(0.92, 1.05)));
+      heads.push({ pos, d, tulip: i % tulipEvery === tulipEvery - 1, type: (i + typeOffset) % FLOWER_TYPES.length });
     }
-    flowers.sort((a, b) => a.y - b.y); // lower heads drawn last, in front
-    const leaves = Array.from({ length: count + 2 }, () => ({
-      u: range(0.35, 0.75), side: rnd() < 0.5 ? -1 : 1, idx: Math.floor(rnd() * count),
-    }));
-    return { flowers, leaves, baseX, baseY };
+
+    heads.forEach((hd, idx) => {
+      const { pos, d } = hd;
+      // stem from the head down to the neck of the wrap
+      const steps = 60;
+      for (let j = Math.round(steps * 0.45); j <= steps; j++) {
+        const p = v3.add(pos, v3.mul(v3.add(NECK, v3.mul(pos, -1)), j / steps));
+        for (let k = 0; k < 6; k++) {
+          const ang = (k / 6) * Math.PI * 2;
+          const n = [Math.cos(ang), 0, Math.sin(ang)];
+          push(v3.add(p, v3.mul(n, 0.008)), ORIGIN, n, [45, 120, 55]);
+        }
+      }
+
+      if (hd.tulip) {
+        // tulip: a cup pointing mostly upward, rim cut into three petal tips
+        const axis = v3.norm(v3.add(d, [0, 1.4, 0]));
+        const [u, w] = basis(axis);
+        const rgb = TULIP_COLORS[Math.floor(rnd() * TULIP_COLORS.length)];
+        const H = 0.3, RT = 0.12;
+        for (let a = 0; a < 70; a++) {
+          const phi = (a / 70) * Math.PI * 2;
+          const rimCut = 1 - 0.22 * Math.abs(Math.sin(1.5 * phi));
+          for (let b = 0; b <= 30; b++) {
+            const h = b / 30;
+            if (h > rimCut) continue;
+            const r = RT * (0.45 + 0.75 * Math.sin(Math.PI * Math.min(1, h * 0.85 + 0.12)));
+            const radial = v3.add(v3.mul(u, Math.cos(phi)), v3.mul(w, Math.sin(phi)));
+            const off = v3.add(v3.mul(axis, h * H - 0.04), v3.mul(radial, r));
+            push(pos, off, v3.norm(v3.add(radial, v3.mul(axis, -0.3))), rgb, idx);
+          }
+        }
+        return;
+      }
+
+      // open flower: petals radiating in the plane facing outward, with a domed centre
+      const t = FLOWER_TYPES[hd.type];
+      const axis = v3.norm(v3.add(d, [0, 0.25, 0]));
+      const [u, w] = basis(axis);
+      const size = t.size * 1.35 * range(0.92, 1.08);
+      const rc = size * 0.3;
+      const twist = rnd() * Math.PI;
+      for (let p = 0; p < t.petals; p++) {
+        const th = twist + (p / t.petals) * Math.PI * 2;
+        const dir = v3.add(v3.mul(u, Math.cos(th)), v3.mul(w, Math.sin(th)));
+        const side = v3.cross(axis, dir);
+        const halfW = Math.min(0.1, (Math.PI * size) / t.petals * 0.55);
+        for (let a = 0; a <= 24; a++) {
+          const s = a / 24;
+          const r = rc * 0.8 + s * (size - rc * 0.8);
+          const wdt = halfW * Math.sin(Math.PI * Math.min(1, s * 0.9 + 0.1));
+          for (let b = -6; b <= 6; b++) {
+            const off = v3.add(v3.add(v3.mul(dir, r), v3.mul(side, (b / 6) * wdt)), v3.mul(axis, 0.35 * r * r));
+            push(pos, off, v3.norm(v3.add(axis, v3.mul(dir, -0.4 * s))), t.petal, idx);
+          }
+        }
+      }
+      const crgb = CENTERS[t.center];
+      for (let a = 0; a < 40; a++) {
+        const phi = (a / 40) * Math.PI * 2;
+        for (let b = 0; b <= 8; b++) {
+          const k = b / 8;
+          const n = v3.norm(v3.add(v3.mul(axis, Math.cos(k * 1.2)), v3.mul(v3.add(v3.mul(u, Math.cos(phi)), v3.mul(w, Math.sin(phi))), Math.sin(k * 1.2))));
+          push(pos, v3.add(v3.mul(n, rc), v3.mul(axis, -rc * 0.55)), n, crgb, idx);
+        }
+      }
+    });
+
+    // --- wrapping paper: an open cone, wide at the top, striped
+    const YT = 0.14, YB = -0.5, RTOP = 0.46, RBOT = 0.07;
+    const slope = (RTOP - RBOT) / (YT - YB);
+    for (let a = 0; a < 260; a++) {
+      const phi = (a / 260) * Math.PI * 2;
+      const edge = YT + 0.06 * Math.abs(Math.sin(3 * phi));
+      for (let b = 0; b <= 80; b++) {
+        const y = YB + (b / 80) * (edge - YB);
+        const r = RBOT + (y - YB) * slope;
+        const n = v3.norm([Math.cos(phi), -slope, Math.sin(phi)]);
+        const band = Math.floor(Math.max(0, edge - y) / 0.045) % 2;
+        push([Math.cos(phi) * r, y, Math.sin(phi) * r], ORIGIN, n, PAPER[band]);
+      }
+    }
+
+    // --- leaves fanned out around the rim
+    const leafCount = 7;
+    for (let l = 0; l < leafCount; l++) {
+      const phi = (l / leafCount) * Math.PI * 2 + range(-0.2, 0.2);
+      const out = [Math.cos(phi), 0, Math.sin(phi)];
+      const base = [out[0] * 0.38, 0.08 + range(-0.04, 0.04), out[2] * 0.38];
+      const dir = v3.norm(v3.add(out, [0, 0.55, 0]));
+      const side = v3.norm(v3.cross([0, 1, 0], out));
+      const len = range(0.36, 0.46), wid = 0.12;
+      const n = v3.norm(v3.cross(dir, side));
+      for (let a = 0; a <= 36; a++) {
+        const s = a / 36;
+        const wdt = wid * Math.sin(Math.PI * s) ** 0.8;
+        for (let b = -7; b <= 7; b++) {
+          const p = v3.add(v3.add(base, v3.mul(dir, s * len)), v3.mul(side, (b / 7) * wdt));
+          p[1] -= 0.32 * s * s; // droop
+          push(p, ORIGIN, n, b === 0 ? [40, 140, 50] : GREEN);
+        }
+      }
+    }
+
+    // --- ribbon round the neck, with a bow at the front
+    for (let a = 0; a < 90; a++) {
+      const phi = (a / 90) * Math.PI * 2;
+      for (let b = 0; b <= 4; b++) {
+        const y = -0.4 + b * 0.012;
+        const r = RBOT + (y - YB) * slope + 0.008;
+        push([Math.cos(phi) * r, y, Math.sin(phi) * r], ORIGIN, [Math.cos(phi), 0, Math.sin(phi)], RIBBON);
+      }
+    }
+    for (const sgn of [-1, 1]) {
+      for (let a = 0; a < 60; a++) {
+        const phi = (a / 60) * Math.PI * 2;
+        for (let b = -2; b <= 2; b++) {
+          const p = [sgn * (0.07 + 0.065 * Math.cos(phi)), -0.38 + 0.035 * Math.sin(phi), -0.115 + b * 0.008];
+          push(p, ORIGIN, [0, 0, -1], RIBBON);
+        }
+        // tails
+        const s = a / 60;
+        push([sgn * (0.02 + 0.07 * s), -0.4 - 0.14 * s, -0.115], ORIGIN, [0, 0, -1], RIBBON);
+        push([sgn * (0.025 + 0.07 * s), -0.4 - 0.14 * s, -0.115], ORIGIN, [0, 0, -1], RIBBON);
+      }
+    }
+
+    // --- stems poking out below the wrap
+    for (let s = 0; s < 5; s++) {
+      const x0 = (s - 2) * 0.022, z0 = range(-0.02, 0.02);
+      for (let j = 0; j <= 40; j++) {
+        const k = j / 40;
+        const y = YB + 0.02 - k * 0.5;
+        for (let a = 0; a < 6; a++) {
+          const ang = (a / 6) * Math.PI * 2;
+          const n = [Math.cos(ang), 0, Math.sin(ang)];
+          push([x0 * (1 + k) + n[0] * 0.012, y, z0 + n[2] * 0.012], ORIGIN, n, STEM);
+        }
+      }
+    }
+
+    // flatten into typed arrays for a fast render loop
+    const N = pts.length;
+    const A = new Float32Array(N * 3), O = new Float32Array(N * 3), Nn = new Float32Array(N * 3);
+    const Col = new Uint8Array(N * 3), H = new Int16Array(N);
+    pts.forEach((p, i) => {
+      A.set(p.a, i * 3); O.set(p.o, i * 3); Nn.set(p.n, i * 3); Col.set(p.c, i * 3); H[i] = p.h;
+    });
+    const delays = heads.map((_, i) => 0.15 * i + range(0, 0.2));
+    return { N, A, O, Nn, Col, H, delays, spin: range(0, Math.PI * 2) };
   }
+
+  const zbuf = new Float32Array(COLS * ROWS);
+  const LIGHT = (() => { const l = [-0.35, 0.45, -0.82]; const m = Math.hypot(...l); return l.map((x) => x / m); })();
 
   function renderBouquet(b, t) {
     const chars = new Array(COLS * ROWS).fill(" ");
     const colors = new Array(COLS * ROWS).fill(null);
-    const put = (x, y, ch, color) => {
-      x = Math.round(x); y = Math.round(y);
-      if (x >= 0 && x < COLS && y >= 0 && y < ROWS) { chars[y * COLS + x] = ch; colors[y * COLS + x] = color; }
-    };
-    const sway = reduceMotion ? 0.3 : 1;
+    zbuf.fill(0);
+    const angle = b.spin + t * (reduceMotion ? 0.08 : 0.55);
+    const cy = Math.cos(angle), sy = Math.sin(angle);
+    const tilt = 0.2, cx = Math.cos(tilt), sx = Math.sin(tilt);
+    const DIST = 4, KY = 96, KX = KY * ASPECT;
+    const midX = COLS / 2, midY = ROWS / 2 + 1;
+    const grow = b.delays.map((dl) => easeOutBack((t - dl) / 1.2));
+    const { N, A, O, Nn, Col, H } = b;
 
-    const heads = b.flowers.map((f) => [
-      f.x + Math.sin(t * 1.3 + f.phase) * 1.2 * sway,
-      f.y + Math.cos(t * 0.9 + f.phase) * 0.3 * sway,
-    ]);
-
-    // stems (quadratic bezier into the wrap)
-    heads.forEach(([hx, hy]) => {
-      const cx = (hx + b.baseX) / 2 + (hx - b.baseX) * 0.25;
-      const cy = (hy + b.baseY) / 2;
-      const steps = Math.floor(Math.abs(b.baseY - hy) * 3) + 4;
-      let px = null, py = null;
-      for (let s = 0; s <= steps; s++) {
-        const u = s / steps;
-        const x = (1 - u) ** 2 * hx + 2 * (1 - u) * u * cx + u * u * b.baseX;
-        const y = (1 - u) ** 2 * hy + 2 * (1 - u) * u * cy + u * u * b.baseY;
-        if (px !== null) {
-          const dx = x - px, dy = y - py;
-          const ch = Math.abs(dx) < Math.abs(dy) * 0.35 ? "|" : dx * dy < 0 ? "/" : "\\";
-          put(x, y, ch, hsl(0.3, 0.6, 0.25 + 0.15 * u));
-        }
-        px = x; py = y;
-      }
-    });
-
-    // leaves
-    b.leaves.forEach(({ u, side, idx }) => {
-      const [hx, hy] = heads[idx];
-      const x = hx + (b.baseX - hx) * u;
-      const y = hy + (b.baseY - hy) * u;
-      for (let k = 0; k < 3; k++) put(x + side * (k + 1), y - k * 0.4, k === 0 ? (side < 0 ? "(" : ")") : "~", hsl(0.28, 0.65, 0.35));
-    });
-
-    // wrapping paper cone + ribbon
-    const top = b.baseY - 4;
-    for (let y = top; y < ROWS; y++) {
-      const half = 3 + (ROWS - 1 - y) * 1.6;
-      for (let x = Math.floor(b.baseX - half); x <= Math.floor(b.baseX + half); x++) {
-        const edge = Math.abs(x - b.baseX) > half - 1;
-        const ch = edge ? (x < b.baseX ? "/" : "\\") : (x + y) % 4 === 0 ? "#" : "=";
-        put(x, y, ch, hsl(0.08, 0.3, edge ? 0.7 : 0.45));
-      }
+    for (let i = 0; i < N; i++) {
+      const i3 = i * 3;
+      const g = H[i] >= 0 ? grow[H[i]] : 1;
+      if (g <= 0) continue;
+      let x = A[i3] + O[i3] * g, y = A[i3 + 1] + O[i3 + 1] * g, z = A[i3 + 2] + O[i3 + 2] * g;
+      // spin around Y, then tip towards the viewer around X
+      let rx = x * cy + z * sy, rz = -x * sy + z * cy;
+      let ry = y * cx - rz * sx; rz = y * sx + rz * cx;
+      const ooz = 1 / (rz + DIST);
+      const col = Math.round(midX + KX * rx * ooz);
+      const row = Math.round(midY - KY * (ry - 0.02) * ooz);
+      if (col < 0 || col >= COLS || row < 0 || row >= ROWS) continue;
+      const k = row * COLS + col;
+      if (ooz <= zbuf[k]) continue;
+      zbuf[k] = ooz;
+      let nx = Nn[i3], ny = Nn[i3 + 1], nz = Nn[i3 + 2];
+      let mx = nx * cy + nz * sy, mz = -nx * sy + nz * cy;
+      let my = ny * cx - mz * sx; mz = ny * sx + mz * cx;
+      if (mz > 0) { mx = -mx; my = -my; mz = -mz; } // two-sided surfaces face the camera
+      const L = Math.max(0, mx * LIGHT[0] + my * LIGHT[1] + mz * LIGHT[2]);
+      const lum = 0.4 + 0.6 * L;
+      chars[k] = RAMP[Math.min(RAMP.length - 1, 1 + Math.floor(lum * (RAMP.length - 1)))];
+      const f = 0.62 + 0.5 * lum;
+      colors[k] = `rgb(${Math.min(255, Col[i3] * f) | 0},${Math.min(255, Col[i3 + 1] * f) | 0},${Math.min(255, Col[i3 + 2] * f) | 0})`;
     }
-    put(b.baseX - 1, top - 1, "\\", hsl(0.97, 0.7, 0.6));
-    put(b.baseX, top - 1, "@", hsl(0.97, 0.8, 0.65));
-    put(b.baseX + 1, top - 1, "/", hsl(0.97, 0.7, 0.6));
-
-    // flower heads: rose curves shaded with the density ramp
-    b.flowers.forEach((f, i) => {
-      const grow = easeOutBack((t - f.delay) / 1.6);
-      if (grow <= 0) return;
-      const [hx, hy] = heads[i];
-      const R = f.r * grow;
-      const spin = f.rot + t * 0.15 * sway;
-      const x0 = Math.max(0, Math.floor(hx - R * ASPECT) - 1), x1 = Math.min(COLS, Math.ceil(hx + R * ASPECT) + 2);
-      const y0 = Math.max(0, Math.floor(hy - R) - 1), y1 = Math.min(ROWS, Math.ceil(hy + R) + 2);
-      for (let y = y0; y < y1; y++) {
-        for (let x = x0; x < x1; x++) {
-          const dx = (x - hx) / ASPECT, dy = y - hy;
-          const d = Math.hypot(dx, dy);
-          if (d > R) continue;
-          const lobe = Math.abs(Math.cos((f.petals * Math.atan2(dy, dx)) / 2 + spin)) ** 0.7;
-          const edge = R * (0.4 + 0.6 * lobe);
-          if (d > edge) continue;
-          if (d < R * 0.25) {
-            const v = 1 - d / (R * 0.25);
-            put(x, y, v > 0.4 ? "@" : "o", hsl(0.12, 0.95, 0.45 + 0.15 * v));
-            continue;
-          }
-          const shade = 1 - d / edge;
-          if (shade < 0.12) { put(x, y, ":", hsl(f.hue, 0.8, 0.3)); continue; }
-          const ch = lobe < 0.25 ? "." : RAMP[Math.min(RAMP.length - 1, 3 + Math.floor(shade * (RAMP.length - 3)))];
-          put(x, y, ch, hsl(f.hue, 0.6 + 0.35 * shade, 0.62 - 0.18 * (1 - shade)));
-        }
-      }
-    });
     return { chars, colors };
   }
 
@@ -212,7 +339,7 @@
   const params = new URLSearchParams(location.search);
   let mode = "bouquet";
   let seed = Number(params.get("seed")) || Math.floor(Math.random() * 1e9);
-  countInput.value = Math.min(11, Math.max(3, Number(params.get("n")) || 7));
+  countInput.value = Math.min(15, Math.max(5, Number(params.get("n")) || 13));
   toInput.value = (params.get("to") ?? "BabyGoldy").slice(0, 40);
   let bouquet = makeBouquet(Number(countInput.value), seed);
   let start = performance.now();
@@ -305,6 +432,47 @@
     } catch (err) {
       noteEl.textContent = "Webcam not available (" + err.name + ")";
     }
+  });
+
+  // ------------------------------------------------------------ music: "Ribs" by Lorde
+  // Played through Spotify's official embedded player (Lorde's own release), so nothing
+  // copyrighted is hosted here. Lorde's YouTube uploads don't allow embedding (error 150).
+  // Visitors signed in to Spotify hear the whole song; everyone else gets Spotify's preview.
+  // The player loads only after the visitor presses the button.
+  const SONG_URI = "spotify:track:2MvvoeRt8NcOXWESkxWn3g";
+  const musicBtn = document.getElementById("music");
+  const playerBox = document.getElementById("player");
+  let controller = null;
+  let playing = false;
+
+  function setPlaying(on) {
+    playing = on;
+    musicBtn.setAttribute("aria-pressed", String(on));
+    musicBtn.innerHTML = on ? "&#10074;&#10074; Pause music" : "&#9835; Play &ldquo;Ribs&rdquo; &ndash; Lorde";
+  }
+
+  function loadPlayer() {
+    playerBox.hidden = false;
+    window.onSpotifyIframeApiReady = (IFrameAPI) => {
+      IFrameAPI.createController(document.getElementById("yt"), { uri: SONG_URI, width: "100%", height: 152 }, (c) => {
+        controller = c;
+        c.addListener("ready", () => c.play());
+        c.addListener("playback_update", (e) => setPlaying(!e.data.isPaused));
+      });
+    };
+    const tag = document.createElement("script");
+    tag.src = "https://open.spotify.com/embed/iframe-api/v1";
+    tag.async = true;
+    tag.onerror = () => {
+      playerBox.querySelector(".player-note").innerHTML =
+        'The player could not load. <a href="https://open.spotify.com/track/2MvvoeRt8NcOXWESkxWn3g" target="_blank" rel="noopener">Listen on Spotify</a>.';
+    };
+    document.head.appendChild(tag);
+  }
+
+  musicBtn.addEventListener("click", () => {
+    if (!controller) { if (playerBox.hidden) loadPlayer(); return; }
+    controller.togglePlay();
   });
 
   updateNote();
