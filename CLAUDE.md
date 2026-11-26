@@ -6,6 +6,8 @@ Plain HTML/CSS/JS, no build step, no dependencies. Open `index.html` in a browse
 ## Files
 - `index.html` – heading "Made with love for BabyGoldy ❤", canvas stage, controls, footer link
   "Abakah Joshua" → https://portfolio-8jmo.onrender.com (address taken from FullBackendd's CORS list).
+- `favicon.svg` (pink five-petal flower on the dark bg) + `favicon-32.png` / `apple-touch-icon.png`
+  fallbacks rendered from it with headless Chrome (the iOS one has square corners).
 - `style.css` – dark theme, pink accent `#ffb6c1`, monospace type, reduced-motion support.
 - `app.js` – everything else:
   - Grid `COLS=110 × ROWS=52` of `8×16`px cells drawn with `fillText` on one canvas.
@@ -17,11 +19,13 @@ Plain HTML/CSS/JS, no build step, no dependencies. Open `index.html` in a browse
 
 ## Status (2026-11-26)
 - On GitHub (public): https://github.com/abakahjay/ascii-flowers-web – `main` tracks `origin/main`.
+- Live on Render (free static site, auto-deploys on push to `main`): https://ascii-flowers-web.onrender.com
+  – service `srv-dc4431vlk1mc739ild10`, no build command, publish directory `.`.
 - Checked in headless Chromium: renders, no console errors.
 - Also published as a private Claude artifact (webcam mode doesn't work inside that sandbox; it does from the local file).
 
 ## Ideas for next
-- Deploy as a Render/Netlify/GitHub Pages static site and add it to the portfolio.
+- Add the live link to the portfolio.
 - Add `<meta property="og:image">` with a screenshot so the shared link previews nicely.
 - Optional music toggle, or a typed message that appears letter by letter.
 
