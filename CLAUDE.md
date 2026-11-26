@@ -19,7 +19,8 @@ Plain HTML/CSS/JS, no build step, no dependencies. Open `index.html` in a browse
     ` .,-~=+*#%@`; heads bloom in with ease-out-back.
   - `renderMedia()` – photo / video / webcam → colour ASCII (the "Turn a photo…" panel).
   - Music: "Ribs" by Lorde via the Spotify iFrame API (track `2MvvoeRt8NcOXWESkxWn3g`), loaded on
-    first click of `#music`. Lorde's YouTube uploads block embedding (error 150). Full song only
+    page open; browsers block sound until a gesture, so it starts on the first click/tap/key
+    anywhere (a "tap anywhere" hint shows meanwhile). `#music` toggles play/pause. Lorde's YouTube uploads block embedding (error 150). Full song only
     for visitors signed in to Spotify, otherwise a preview. Never host the audio file itself.
   - URL params: `?to=Name&n=13&seed=123` (n 5–15; Copy link builds this). Note defaults to "BabyGoldy".
 

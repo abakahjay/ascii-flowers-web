@@ -447,6 +447,7 @@
 
   function setPlaying(on) {
     playing = on;
+    if (on) document.getElementById("tap-hint").hidden = true;
     musicBtn.setAttribute("aria-pressed", String(on));
     musicBtn.innerHTML = on ? "&#10074;&#10074; Pause music" : "&#9835; Play &ldquo;Ribs&rdquo; &ndash; Lorde";
   }
@@ -470,10 +471,27 @@
     document.head.appendChild(tag);
   }
 
-  musicBtn.addEventListener("click", () => {
+  musicBtn.addEventListener("click", (e) => {
+    e.stopPropagation(); // don't also trigger the first-interaction autostart
+    userPaused = playing;
     if (!controller) { if (playerBox.hidden) loadPlayer(); return; }
     controller.togglePlay();
   });
+
+  // Autoplay: load the player straight away and try to play. Browsers block sound until the
+  // visitor interacts with the page, so if that is refused the song starts on the first
+  // click, tap or key press anywhere (unless they used the button to pause it).
+  const hint = document.getElementById("tap-hint");
+  let userPaused = false;
+  function startOnInteraction() {
+    if (!playing && !userPaused) {
+      if (controller) controller.play(); else if (playerBox.hidden) loadPlayer();
+    }
+  }
+  ["pointerdown", "keydown", "touchstart"].forEach((ev) =>
+    document.addEventListener(ev, startOnInteraction, { once: true, capture: true }));
+  loadPlayer();
+  setTimeout(() => { if (!playing && !userPaused) hint.hidden = false; }, 2500);
 
   updateNote();
   requestAnimationFrame(frame);

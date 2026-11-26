@@ -111,3 +111,15 @@ button:hover, .file:hover { border-color: #4a4a55; }
 .player-note { margin: 0; font-size: 0.8rem; color: var(--muted); }
 .player-note a { color: var(--accent); }
 #music[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+
+.tap-hint {
+  position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+  margin: 0; padding: 6px 12px; border-radius: 999px;
+  background: rgba(23, 23, 29, 0.85); border: 1px solid var(--line);
+  color: var(--accent); font-size: 0.8rem; pointer-events: none;
+}
+.tap-hint[hidden] { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .tap-hint:not([hidden]) { animation: hint-pulse 2s ease-in-out infinite; }
+}
+@keyframes hint-pulse { 50% { opacity: 0.55; } }
