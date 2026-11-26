@@ -16,9 +16,7 @@ Plain HTML/CSS/JS, no build step, no dependencies. Open `index.html` in a browse
   - URL params: `?to=Name&n=7&seed=123` (Copy link builds this). The note defaults to "BabyGoldy".
 
 ## Status (2026-11-26)
-- Committed locally on `main` (`c960c73`). **Not on GitHub yet** – from this folder run
-  `gh repo create ascii-flowers-web --public --source . --push`
-  (or create the empty repo on github.com, then `git remote add origin https://github.com/abakahjay/ascii-flowers-web.git && git push -u origin main`).
+- On GitHub (public): https://github.com/abakahjay/ascii-flowers-web – `main` tracks `origin/main`.
 - Checked in headless Chromium: renders, no console errors.
 - Also published as a private Claude artifact (webcam mode doesn't work inside that sandbox; it does from the local file).
 
