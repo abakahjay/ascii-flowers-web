@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <!-- Only this site's scripts and Spotify's player may run (2026-11-28). Spotify's iframe API needs 'unsafe-eval'; inline and foreign scripts stay blocked. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' https://open.spotify.com https://*.spotifycdn.com https://*.scdn.co; frame-src https://open.spotify.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; connect-src 'self' https://*.spotify.com https://*.spotifycdn.com; base-uri 'self'; form-action 'self'; object-src 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Made with love for BabyGoldy</title>
   <meta name="description" content="An animated bouquet made entirely of text characters. Add a name and send it to someone.">

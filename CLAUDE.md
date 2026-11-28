@@ -38,3 +38,7 @@ Plain HTML/CSS/JS, no build step, no dependencies. Open `index.html` in a browse
 
 ## Skills
 - `/production-ready-app` (file: `../skills/production-ready-app/SKILL.md`) – section D (SEO) and E (accessible UI) apply if this goes live.
+
+## Production hardening (2026-11-28)
+
+`index.html` has a CSP `<meta>`: only `app.js` and Spotify's player may run (Spotify's iframe API needs `unsafe-eval`; without it the player silently fails). Tested in headless Chromium: the player loads, an XSS payload in `?to=` renders as text, 0 violations. If you add a new external script or embed, add its host there.
